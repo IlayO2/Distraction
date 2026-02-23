@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="he">
+<head>
+<meta charset="UTF-8">
+<title>סימולציית נהיגה –  </title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+body{
+    margin:0;
+    font-family:Arial;
+    direction:rtl;
+    overflow:hidden;
+    background:black;
+    color:white;
+}
+
+#player{
+    position:fixed;
+    top:0;
+    left:0;
+    width:100vw;
+    height:100vh;
+    z-index:-1;
+}
+
+#overlay{
+    position:absolute;
+    width:100%;
+    height:100%;
+    background:rgba(0,0,0,0.45);
+}
+
+header{
+    text-align:center;
+    padding:2vh 0;
+    font-size:4vw;
+    background:rgba(0,0,0,0.6);
+}
+
+#startScreen,#resultScreen{
+    position:absolute;
+    top:50%;
+    left:50%;
+    transform:translate(-50%,-50%);
+    background:rgba(15,23,42,0.95);
+    padding:5vw;
+    border-radius:5vw;
+    text-align:center;
+    width:90vw;
+    max-width:400px;
+}
+
+button{
+    padding:3vw 5vw;
+    margin-top:3vw;
+    border:none;
+    border-radius:2vw;
+    cursor:pointer;
+    font-size:4vw;
+}
+
+#stats{
+    position:absolute;
+    top:8vh;
+    right:2vw;
+    background:rgba(15,23,42,0.9);
+    padding:2vw;
+    border-radius:2vw;
+    display:none;
+    font-size:3.5vw;
+}
+
+#eventBox{
+    position:absolute;
+    bottom:50%;
+    left:50%;
+    transform:translate(-50%,50%);
+    background:rgba(255,255,255,0.95);
+    padding:4vw;
+    border-radius:3vw;
+    display:none;
+    text-align:center;
+    width:80vw;
+    max-width:320px;
+    color:black;
+    font-weight:bold;
+    animation: popIn 0.5s;
+    font-size:4vw;
+}
+
+@keyframes popIn{
+    0% {transform:translate(-50%,60%) scale(0.5); opacity:0;}
+    100% {transform:translate(-50%,50%) scale(1); opacity:1;}
+}
+
+.shake{
+    animation: shakeAnim 0.3s;
+}
+
+@keyframes shakeAnim{
+    0% {transform: translate(-50%,50%) translateX(0);}
+    25% {transform: translate(-50%,50%) translateX(-3vw);}
+    50% {transform: translate(-50%,50%) translateX(3vw);}
+    75% {transform: translate(-50%,50%) translateX(-3vw);}
+    100% {transform: translate(-50%,50%) translateX(0);}
+}
+</style>
+</head>
+<body>
+
+<div id="player"></div>
+<div id="overlay"></div>
+
+<header>סימולציית נהיגה – </header>
+
+<div id="startScreen">
+    <h2>סימולציית נהיגה רשמית</h2>
+    <p>משך הסימולציה: 3:30 דקות</p>
+   <p>מגישים: עילאי אוחנה, יהלי אחדות, גיא אביטל</p>
+    <button onclick="startGame()">התחל סימולציה</button>
+</div>
+
+<div id="stats">
+ריכוז: <span id="focus">100</span>%<br>
+טעויות: <span id="mistakes">0</span>
+</div>
+
+<div id="eventBox">
+<p id="eventText"></p>
+<button onclick="ignoreEvent()">להתעלם</button>
+<button onclick="engageEvent()">להגיב</button>
+<p id="funResponse" style="margin-top:2vw;font-size:3.5vw;color:blue;"></p>
+</div>
+
+<div id="resultScreen" style="display:none;"></div>
+
+<script src="https://www.youtube.com/iframe_api"></script>
+<script>
+let player;
+let focus = 100;
+let totalTime = 210; // זמן בסימולציה (שניות)
+let mistakes = 0;
+let gameInterval;
+let eventInterval;
+let eventActive = false;
+
+const events = [
+{txt:"📱 שיחת טלפון נכנסת – חייב לבחור!", ignore:"התעלמת! החיים על הכביש חשובים יותר מהסלולר 😂", engage:"ענית לשיחה! קצת מסוכן 😎"},
+{txt:"💬 הודעת וואטסאפ – חייב לבחור!", ignore:"וואטסאפ? שמרת על הראש, גאון!", engage:"תשובה מהירה! עכשיו מאבדת ריכוז 😅"},
+{txt:"🎵 מוזיקה חזקה פתאומית – חייב לבחור!", ignore:"שקט פנימי, ממש כמו מדיטציה על הכביש", engage:"רוקרת בראש! קצת יותר מדי חזק 🤘"},
+{txt:"👥 נוסע מראה סרטון – חייב לבחור!", ignore:"תפסת את עצמך, לא נכנסת לסרטון 🙏", engage:"צפייה קצרה, אבל צחקת קצת 😂"},
+{txt:"🔔 התראה מערכת – חייב לבחור!", ignore:"התעלמת מהמערכת, תמשיך לנהוג כמו מקצוען", engage:"הגבת מיד! קצת מדי חריף 😅"}
+];
+
+function onYouTubeIframeAPIReady() {
+    player = new YT.Player('player', {
+        videoId: 'o9VQZ8RFS7U',
+        playerVars: {autoplay:0, controls:0, rel:0, loop:1, playlist:'o9VQZ8RFS7U', modestbranding:1}
+    });
+}
+
+function updateStats(){
+    document.getElementById("focus").innerText = focus;
+    document.getElementById("mistakes").innerText = mistakes;
+}
+
+function startGame(){
+    document.getElementById("startScreen").style.display="none";
+    document.getElementById("stats").style.display="block";
+    player.playVideo();
+    gameInterval = setInterval(updateTime,1000);
+    eventInterval = setInterval(triggerEvent,25000);
+}
+
+function updateTime(){
+    if(totalTime<=0){ endGame(); return; }
+    totalTime--;
+}
+
+function triggerEvent(){
+    if(eventActive || totalTime<=0) return;
+    eventActive = true;
+    player.pauseVideo();
+    
+    let e = events[Math.floor(Math.random()*events.length)];
+    let box = document.getElementById("eventBox");
+    box.classList.add("shake");
+    box.style.display="block";
+    document.getElementById("eventText").innerText = e.txt;
+    document.getElementById("funResponse").innerText = "";
+    box.dataset.ignore = e.ignore;
+    box.dataset.engage = e.engage;
+}
+
+function ignoreEvent(){
+    focus += 2;
+    if(focus>100) focus=100;
+    let box = document.getElementById("eventBox");
+    document.getElementById("funResponse").innerText = box.dataset.ignore;
+    setTimeout(closeEvent,1500);
+}
+
+function engageEvent(){
+    focus -= 15;
+    mistakes++;
+    let box = document.getElementById("eventBox");
+    document.getElementById("funResponse").innerText = box.dataset.engage;
+    setTimeout(closeEvent,1500);
+}
+
+function closeEvent(){
+    eventActive=false;
+    let box = document.getElementById("eventBox");
+    box.style.display="none";
+    box.classList.remove("shake");
+    player.playVideo();
+    updateStats();
+}
+
+function endGame(){
+    clearInterval(gameInterval);
+    clearInterval(eventInterval);
+    player.pauseVideo();
+    document.getElementById("eventBox").style.display="none";
+    document.getElementById("resultScreen").style.display="block";
+
+    let rating="נהיגה מסוכנת";
+    if(focus>85) rating="נהיגה בטוחה מאוד";
+    else if(focus>60) rating="נהיגה סבירה";
+
+    document.getElementById("resultScreen").innerHTML=
+    "<h2>דוח נהג מסכם</h2>"+
+    "רמת ריכוז סופית: "+focus+"%<br>"+
+    "מספר טעויות: "+mistakes+"<br>"+
+    "הערכת בטיחות: "+rating;
+}
+
+updateStats();
+</script>
+
+</body>
+</html>
